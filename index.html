@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cyber Card Spire 牌組建構</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+    body {
+      background-color: #0f172a;
+      color: #f8fafc;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #game-container {
+      width: 1000px;
+      height: 680px;
+      background: linear-gradient(135deg, #1e293b, #0f172a);
+      border: 2px solid #38bdf8;
+      border-radius: 12px;
+      box-shadow: 0 0 25px rgba(56, 189, 248, 0.2);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 頂部資訊列 */
+    header {
+      height: 50px;
+      background: rgba(15, 23, 42, 0.8);
+      border-bottom: 1px solid #334155;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 20px;
+      font-weight: bold;
+    }
+    .badge {
+      background: #334155;
+      padding: 4px 12px;
+      border-radius: 16px;
+      font-size: 14px;
+      border: 1px solid #475569;
+    }
+
+    /* 戰鬥舞台 */
+    #battle-stage {
+      flex: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 80px;
+      position: relative;
+    }
+
+    .entity-card {
+      width: 180px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      transition: transform 0.2s;
+    }
+
+    .avatar {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 48px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.5);
+      border: 3px solid #64748b;
+      position: relative;
+    }
+    #player .avatar { background: #0284c7; border-color: #38bdf8; }
+    #enemy .avatar { background: #be123c; border-color: #fb7185; }
+
+    /* 狀態條 */
+    .stat-bar-container {
+      width: 100%;
+      background: #334155;
+      height: 16px;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid #475569;
+    }
+    .hp-bar {
+      height: 100%;
+      background: #22c55e;
+      width: 100%;
+      transition: width 0.3s ease;
+    }
+    .bar-text {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      text-shadow: 0 0 2px black;
+    }
+    .block-badge {
+      background: #3b82f6;
+      color: white;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    /* 中間區域：能量與敵方意圖 */
+    #center-board {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .intent-box {
+      background: rgba(225, 29, 72, 0.2);
+      border: 1px solid #f43f5e;
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 14px;
+      color: #fda4af;
+    }
+
+    .energy-display {
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      background: #eab308;
+      color: #451a03;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 28px;
+      font-weight: 900;
+      border: 4px solid #fef08a;
+      box-shadow: 0 0 15px rgba(234, 179, 8, 0.4);
+    }
+
+    /* 控制與手牌區 */
+    #controls {
+      height: 220px;
+      background: rgba(15, 23, 42, 0.9);
+      border-top: 1px solid #334155;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+
+    #hand-container {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
+      height: 160px;
+      padding-top: 10px;
+    }
+
+    /* 卡牌樣式 */
+    .card {
+      width: 110px;
+      height: 150px;
+      border-radius: 8px;
+      background: #1e293b;
+      border: 2px solid #475569;
+      display: flex;
+      flex-direction: column;
+      padding: 8px;
+      cursor: grab;
+      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+      position: relative;
+    }
+    .card:hover {
+      transform: translateY(-15px) scale(1.05);
+      border-color: #38bdf8;
+      box-shadow: 0 5px 15px rgba(56, 189, 248, 0.3);
+      z-index: 10;
+    }
+    .card.attack { border-color: #ef4444; background: linear-gradient(180deg, #450a0a, #1e293b); }
+    .card.skill { border-color: #3b82f6; background: linear-gradient(180deg, #172554, #1e293b); }
+    .card.power { border-color: #eab308; background: linear-gradient(180deg, #451a03, #1e293b); }
+
+    .card-cost {
+      position: absolute;
+      top: -8px;
+      left: -8px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #eab308;
+      color: #000;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      border: 1px solid #fff;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: bold;
+      text-align: center;
+      margin-top: 6px;
+      margin-bottom: 6px;
+    }
+    .card-desc {
+      font-size: 11px;
+      color: #94a3b8;
+      text-align: center;
+      line-height: 1.3;
+    }
+
+    /* 按鈕與資訊欄 */
+    .deck-info {
+      position: absolute;
+      bottom: 15px;
+      display: flex;
+      width: 90%;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .btn {
+      background: #0284c7;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn:hover { background: #0369a1; }
+    .btn:disabled { background: #475569; cursor: not-allowed; }
+
+    /* 彈出視窗（結算 / 選牌） */
+    .modal-overlay {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.85);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      gap: 20px;
+    }
+    .reward-cards {
+      display: flex;
+      gap: 20px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<div id="game-container">
+  <!-- 頂部資訊列 -->
+  <header>
+    <div id="stage-indicator" class="badge">關卡: 1 - 1</div>
+    <div id="gold-display" class="badge">💰 金幣: 0</div>
+    <div id="deck-count-badge" class="badge">🎴 總牌組: 0 張</div>
+  </header>
+
+  <!-- 戰鬥舞台 -->
+  <div id="battle-stage">
+    <!-- 玩家區 -->
+    <div id="player" class="entity-card">
+      <div class="avatar">🛡️</div>
+      <div class="stat-bar-container">
+        <div id="player-hp-bar" class="hp-bar"></div>
+        <div id="player-hp-text" class="bar-text">80 / 80</div>
+      </div>
+      <div id="player-block" class="block-badge">格擋: 0</div>
+    </div>
+
+    <!-- 中間資訊區 -->
+    <div id="center-board">
+      <div id="enemy-intent" class="intent-box">敵方意圖: 載入中...</div>
+      <div id="player-energy" class="energy-display">3</div>
+    </div>
+
+    <!-- 敵方區 -->
+    <div id="enemy" class="entity-card">
+      <div class="avatar">👾</div>
+      <div class="stat-bar-container">
+        <div id="enemy-hp-bar" class="hp-bar" style="background: #f43f5e;"></div>
+        <div id="enemy-hp-text" class="bar-text">40 / 40</div>
+      </div>
+      <div id="enemy-block" class="block-badge">格擋: 0</div>
+    </div>
+  </div>
+
+  <!-- 下方手牌與操作區 -->
+  <div id="controls">
+    <div id="hand-container"></div>
+    
+    <div class="deck-info">
+      <span id="draw-pile-count">抽牌堆: 0</span>
+      <button id="end-turn-btn" class="btn">結束回合</button>
+      <span id="discard-pile-count">棄牌堆: 0</span>
+    </div>
+  </div>
+
+  <!-- 戰鬥結算 / 選牌彈窗 -->
+  <div id="modal" class="modal-overlay hidden">
+    <h2 id="modal-title" style="font-size: 28px; color: #38bdf8;">戰鬥勝利！</h2>
+    <p id="modal-desc" style="color: #94a3b8;">選擇一張卡牌加入你的牌組：</p>
+    <div id="reward-cards-container" class="reward-cards"></div>
+    <button id="modal-action-btn" class="btn" style="margin-top: 15px;">跳過並繼續</button>
+  </div>
+</div>
+
+<script>
+/* ==========================================
+   1. 卡牌資料庫 (Card Database)
+   ========================================== */
+const CARD_DB = {
+  strike: { id: 'strike', name: '輕打', cost: 1, type: 'attack', desc: '造成 6 點傷害。', effect: { type: 'DAMAGE', value: 6 } },
+  heavy_strike: { id: 'heavy_strike', name: '重擊', cost: 2, type: 'attack', desc: '造成 14 點傷害。', effect: { type: 'DAMAGE', value: 14 } },
+  defend: { id: 'defend', name: '架擋', cost: 1, type: 'skill', desc: '獲得 5 點格擋。', effect: { type: 'BLOCK', value: 5 } },
+  iron_wall: { id: 'iron_wall', name: '鐵壁', cost: 2, type: 'skill', desc: '獲得 12 點格擋。', effect: { type: 'BLOCK', value: 12 } },
+  overclock: { id: 'overclock', name: '超頻', cost: 0, type: 'skill', desc: '獲得 1 點能量與 2 張牌。', effect: { type: 'ENERGY_DRAW', energy: 1, draw: 2 } },
+  vampire_strike: { id: 'vampire_strike', name: '吸血打擊', cost: 1, type: 'attack', desc: '造成 5 傷害，恢復 3 點生命。', effect: { type: 'DAMAGE_HEAL', damage: 5, heal: 3 } }
+};
+
+/* ==========================================
+   2. 敵人模組庫 (Enemy Database)
+   ========================================== */
+const ENEMIES = [
+  { name: '巡邏機器人', maxHp: 35, icon: '🤖', intents: [{ type: 'ATTACK', value: 6 }, { type: 'BLOCK', value: 6 }] },
+  { name: '變異巨蛛', maxHp: 50, icon: '🕷️', intents: [{ type: 'ATTACK', value: 10 }, { type: 'ATTACK', value: 4 }] },
+  { name: '賽博防禦核心', maxHp: 80, icon: '🔮', intents: [{ type: 'BLOCK', value: 10 }, { type: 'ATTACK', value: 12 }] }
+];
+
+/* ==========================================
+   3. 遊戲核心狀態 (Game State)
+   ========================================== */
+class GameEngine {
+  constructor() {
+    this.stage = 1;
+    this.gold = 0;
+    
+    // 玩家屬性
+    this.player = {
+      maxHp: 80,
+      hp: 80,
+      energy: 3,
+      maxEnergy: 3,
+      block: 0,
+      deck: ['strike', 'strike', 'strike', 'strike', 'defend', 'defend', 'defend', 'iron_wall'],
+      drawPile: [],
+      hand: [],
+      discardPile: []
+    };
+
+    // 當前戰鬥敵人
+    this.enemy = null;
+    this.currentIntentIndex = 0;
+    this.turn = 'PLAYER';
+
+    this.initUI();
+    this.startNewBattle();
+  }
+
+  /* ==========================================
+     4. 戰鬥邏輯與狀態機
+     ========================================== */
+  startNewBattle() {
+    // 隨機選一個敵人，血量隨關卡增加
+    const template = ENEMIES[(this.stage - 1) % ENEMIES.length];
+    this.enemy = {
+      name: template.name,
+      maxHp: template.maxHp + (this.stage - 1) * 10,
+      hp: template.maxHp + (this.stage - 1) * 10,
+      block: 0,
+      icon: template.icon,
+      intents: template.intents
+    };
+    this.currentIntentIndex = 0;
+
+    // 初始化牌堆：複製主牌組並洗牌
+    this.player.drawPile = [...this.player.deck];
+    this.shuffle(this.player.drawPile);
+    this.player.hand = [];
+    this.player.discardPile = [];
+
+    this.startPlayerTurn();
+    this.updateUI();
+  }
+
+  startPlayerTurn() {
+    this.turn = 'PLAYER';
+    this.player.energy = this.player.maxEnergy;
+    this.player.block = 0; // 回合開始時格擋歸零
+    this.drawCards(5);
+    this.updateUI();
+  }
+
+  endPlayerTurn() {
+    if (this.turn !== 'PLAYER') return;
+
+    // 將手牌丟入棄牌堆
+    this.player.discardPile.push(...this.player.hand);
+    this.player.hand = [];
+
+    this.turn = 'ENEMY';
+    this.updateUI();
+
+    // 延遲執行敵方回合，增加視覺效果
+    setTimeout(() => this.executeEnemyTurn(), 800);
+  }
+
+  executeEnemyTurn() {
+    this.enemy.block = 0; // 敵方回合開始時格擋歸零
+    const intent = this.enemy.intents[this.currentIntentIndex];
+
+    if (intent.type === 'ATTACK') {
+      this.applyDamage(this.player, intent.value);
+    } else if (intent.type === 'BLOCK') {
+      this.enemy.block += intent.value;
+    }
+
+    // 更新下一個意圖
+    this.currentIntentIndex = (this.currentIntentIndex + 1) % this.enemy.intents.length;
+
+    // 檢查玩家是否陣亡
+    if (this.player.hp <= 0) {
+      this.showGameOver();
+      return;
+    }
+
+    // 切換回玩家回合
+    setTimeout(() => this.startPlayerTurn(), 600);
+  }
+
+  /* ==========================================
+     5. 卡牌與傷害演算機制
+     ========================================== */
+  playCard(handIndex) {
+    if (this.turn !== 'PLAYER') return;
+
+    const cardId = this.player.hand[handIndex];
+    const card = CARD_DB[cardId];
+
+    if (this.player.energy < card.cost) return; // 能量不足
+
+    // 扣除能量並從手牌移除
+    this.player.energy -= card.cost;
+    this.player.hand.splice(handIndex, 1);
+    this.player.discardPile.push(cardId);
+
+    // 結算卡牌效果
+    const eff = card.effect;
+    if (eff.type === 'DAMAGE') {
+      this.applyDamage(this.enemy, eff.value);
+    } else if (eff.type === 'BLOCK') {
+      this.player.block += eff.value;
+    } else if (eff.type === 'ENERGY_DRAW') {
+      this.player.energy += eff.energy;
+      this.drawCards(eff.draw);
+    } else if (eff.type === 'DAMAGE_HEAL') {
+      this.applyDamage(this.enemy, eff.damage);
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + eff.heal);
+    }
+
+    // 檢查敵方是否陣亡
+    if (this.enemy.hp <= 0) {
+      this.handleBattleWin();
+      return;
+    }
+
+    this.updateUI();
+  }
+
+  applyDamage(target, amount) {
+    let damage = amount;
+    if (target.block > 0) {
+      const absorbed = Math.min(target.block, damage);
+      target.block -= absorbed;
+      damage -= absorbed;
+    }
+    target.hp = Math.max(0, target.hp - damage);
+  }
+
+  drawCards(count) {
+    for (let i = 0; i < count; i++) {
+      if (this.player.drawPile.length === 0) {
+        if (this.player.discardPile.length === 0) break;
+        // 抽牌堆沒牌了，將棄牌堆重洗
+        this.player.drawPile = [...this.player.discardPile];
+        this.player.discardPile = [];
+        this.shuffle(this.player.drawPile);
+      }
+      this.player.hand.push(this.player.drawPile.pop());
+    }
+  }
+
+  shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+  }
+
+  /* ==========================================
+     6. 獎勵與結算系統
+     ========================================== */
+  handleBattleWin() {
+    this.gold += 25;
+    const modal = document.getElementById('modal');
+    const rewardContainer = document.getElementById('reward-cards-container');
+    rewardContainer.innerHTML = '';
+
+    document.getElementById('modal-title').innerText = '🎉 戰鬥勝利！';
+    document.getElementById('modal-desc').innerText = '獲得 25 金幣！選擇一張卡牌加入你的牌組：';
+
+    // 隨機提供 3 張卡牌作為獎勵
+    const keys = Object.keys(CARD_DB);
+    const rewards = [];
+    while (rewards.length < 3) {
+      const k = keys[Math.floor(Math.random() * keys.length)];
+      if (!rewards.includes(k)) rewards.push(k);
+    }
+
+    rewards.forEach(cardId => {
+      const cardEl = this.createCardElement(cardId, false);
+      cardEl.onclick = () => {
+        this.player.deck.push(cardId);
+        modal.classList.add('hidden');
+        this.nextStage();
+      };
+      rewardContainer.appendChild(cardEl);
+    });
+
+    modal.classList.remove('hidden');
+  }
+
+  nextStage() {
+    this.stage++;
+    this.startNewBattle();
+  }
+
+  showGameOver() {
+    const modal = document.getElementById('modal');
+    document.getElementById('modal-title').innerText = '💀 戰敗死亡';
+    document.getElementById('modal-desc').innerText = `你在第 ${this.stage} 關倒下了...`;
+    document.getElementById('reward-cards-container').innerHTML = '';
+    
+    const btn = document.getElementById('modal-action-btn');
+    btn.innerText = '重新開始遊戲';
+    btn.onclick = () => location.reload();
+
+    modal.classList.remove('hidden');
+  }
+
+  /* ==========================================
+     7. UI 渲染與動態更新
+     ========================================== */
+  initUI() {
+    document.getElementById('end-turn-btn').addEventListener('click', () => this.endPlayerTurn());
+    document.getElementById('modal-action-btn').addEventListener('click', () => {
+      document.getElementById('modal').classList.add('hidden');
+      this.nextStage();
+    });
+  }
+
+  updateUI() {
+    // 頂部資訊
+    document.getElementById('stage-indicator').innerText = `關卡: 1 - ${this.stage}`;
+    document.getElementById('gold-display').innerText = `💰 金幣: ${this.gold}`;
+    document.getElementById('deck-count-badge').innerText = `🎴 總牌組: ${this.player.deck.length} 張`;
+
+    // 玩家狀態
+    document.getElementById('player-hp-text').innerText = `${this.player.hp} / ${this.player.maxHp}`;
+    document.getElementById('player-hp-bar').style.width = `${(this.player.hp / this.player.maxHp) * 100}%`;
+    document.getElementById('player-block').innerText = `格擋: ${this.player.block}`;
+    document.getElementById('player-energy').innerText = this.player.energy;
+
+    // 敵方狀態
+    document.querySelector('#enemy .avatar').innerText = this.enemy.icon;
+    document.getElementById('enemy-hp-text').innerText = `${this.enemy.hp} / ${this.enemy.maxHp}`;
+    document.getElementById('enemy-hp-bar').style.width = `${(this.enemy.hp / this.enemy.maxHp) * 100}%`;
+    document.getElementById('enemy-block').innerText = `格擋: ${this.enemy.block}`;
+
+    // 敵方意圖
+    const intent = this.enemy.intents[this.currentIntentIndex];
+    const intentText = intent.type === 'ATTACK' ? `⚔️ 準備攻擊 (${intent.value} 點)` : `🛡️ 準備防守 (+${intent.value})`;
+    document.getElementById('enemy-intent').innerText = `敵方意圖: ${intentText}`;
+
+    // 牌堆數量
+    document.getElementById('draw-pile-count').innerText = `抽牌堆: ${this.player.drawPile.length}`;
+    document.getElementById('discard-pile-count').innerText = `棄牌堆: ${this.player.discardPile.length}`;
+
+    // 渲染手牌
+    const handContainer = document.getElementById('hand-container');
+    handContainer.innerHTML = '';
+    this.player.hand.forEach((cardId, index) => {
+      const cardEl = this.createCardElement(cardId, true, index);
+      handContainer.appendChild(cardEl);
+    });
+
+    // 結束回合按鈕狀態
+    document.getElementById('end-turn-btn').disabled = (this.turn !== 'PLAYER');
+  }
+
+  createCardElement(cardId, isPlayable, index = null) {
+    const card = CARD_DB[cardId];
+    const div = document.createElement('div');
+    div.className = `card ${card.type}`;
+    
+    div.innerHTML = `
+      <div class="card-cost">${card.cost}</div>
+      <div class="card-title">${card.name}</div>
+      <div class="card-desc">${card.desc}</div>
+    `;
+
+    if (isPlayable) {
+      // 若能量不夠則降低透明度
+      if (card.cost > this.player.energy || this.turn !== 'PLAYER') {
+        div.style.opacity = '0.5';
+        div.style.cursor = 'not-allowed';
+      } else {
+        div.onclick = () => this.playCard(index);
+      }
+    }
+    return div;
+  }
+}
+
+// 啟動遊戲
+window.onload = () => {
+  window.game = new GameEngine();
+};
+</script>
+</body>
+</html>
